@@ -1,0 +1,64 @@
+"""Optional personal tuning, loaded if present as local_rules.py (gitignored,
+never committed). Copy this file to local_rules.py and fill in your own
+values — categorize.py and csv_import.py both fall back to empty/no-op
+defaults when local_rules.py doesn't exist, so the app works fine without it.
+"""
+
+# Tickers Plaid tags "equity" that are actually index funds — see
+# categorize.py's display_asset_type for why this needs manual correction.
+EQUITY_TICKERS_THAT_ARE_ACTUALLY_FUNDS = set()
+
+# Description substrings (checked against a checking-account CSV row) that
+# should always be treated as income, for payroll deposits whose text
+# doesn't consistently include a keyword like "PAYROLL" — see
+# csv_import.py's _classify_checking_row.
+CHECKING_INCOME_VENDOR_KEYWORDS = ()
+
+# Your own name, as it appears in Zelle/Venmo/etc. descriptions (e.g. "Zelle
+# payment from Jane Doe"). Used to tell a self-to-self transfer between your
+# own accounts apart from a friend actually reimbursing you — see
+# categorize.py's is_self_transfer. Leave blank to disable this check.
+SELF_NAME = ""
+
+# Personal default for the Cash Flow tab's date-range filter — "YYYY-MM-DD"
+# or "" to disable. Useful when your own data has an obvious sensible start
+# (e.g. when you actually started using your currently-tracked accounts)
+# that's different from the generic "last 12 months" default. When set, the
+# date-range picker defaults to Custom range with this as "From" and today
+# as "To", instead of the generic 12-month preset. See app.py.
+DEFAULT_START_DATE = ""
+
+# --- CSV import (csv_import.py) ---------------------------------------------
+# Institution names in transfer descriptions that mean "money moving between
+# my own accounts", e.g. ("EXAMPLE BANK", "EXAMPLE BROKERAGE").
+OWN_ACCOUNT_TRANSFER_KEYWORDS = ()
+
+# Description keywords for reimbursements that should net into spend like
+# Venmo/Zelle, e.g. an employer expense tool's name.
+REIMBURSEMENT_KEYWORDS = ()
+
+# Checking-side descriptions of paying a credit card bill, for your issuers,
+# e.g. ("EXAMPLE CARD PMT",). CARD_PAYMENT_ISSUER_PLUS_TRIGGER entries are
+# (issuer, (trigger words...)) — only match when a trigger word also appears.
+CARD_PAYMENT_PHRASES = ()
+CARD_PAYMENT_ISSUER_PLUS_TRIGGER = ()
+
+# One dict per CSV export shape — see csv_import.py's FORMATS and
+# _classify_by_rules for every supported key. Example:
+CSV_FORMATS = [
+    # dict(match_prefix="examplecard-", account_id="csv:example_card",
+    #      account_name="Example Card", account_type="credit", account_subtype="credit card",
+    #      date_col="Date", date_format="%m/%d/%Y", desc_col="Description",
+    #      amount_col="Amount", sign_flip=False, category_col="Category",
+    #      payment_keywords=("AUTOPAY PAYMENT",)),
+    # dict(match_prefix="examplechecking-", account_id="csv:example_checking",
+    #      account_name="Example Checking", account_type="depository", account_subtype="checking",
+    #      date_col="Posting Date", date_format="%m/%d/%Y", desc_col="Description",
+    #      amount_col="Amount", sign_flip=True, classifier="checking"),
+]
+
+# --- Locations (categorize.location_label_for) ------------------------------
+# Chains Plaid reports "in store" at their corporate HQ: {merchant prefix: HQ city}.
+HQ_CITIES = {}
+# Truncated city names some issuers send: {(city, region): corrected city}.
+CITY_FIXES = {}

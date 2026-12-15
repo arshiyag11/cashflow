@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>CashFlow — Link an account</title>
+  <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
+  <style>
+    body { font-family: -apple-system, sans-serif; max-width: 520px; margin: 60px auto; text-align: center; }
+    button { font-size: 16px; padding: 12px 24px; cursor: pointer; display: block; width: 100%; margin-bottom: 12px; }
+    p.hint { color: #777; font-size: 13px; margin-top: -4px; }
+    #status { margin-top: 16px; color: #555; }
+    #linked-list { text-align: left; margin: 24px 0; border-top: 1px solid #ddd; padding-top: 16px; }
+    #linked-list h3 { font-size: 14px; color: #777; text-transform: uppercase; }
+    .linked-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; }
+    .linked-row button { width: auto; margin-bottom: 0; font-size: 13px; padding: 6px 12px; }
+  </style>
+</head>
+<body>
+  <h2>CashFlow</h2>
+  <p class="hint">Link an account</p>
+
+  <button id="link-bank-btn">Link Bank / Card / Loan</button>
+  <p class="hint">Checking, savings, credit cards, mortgages, student loans, etc.</p>
+
+  <button id="link-investment-btn">Link Investment / Brokerage</button>
+  <p class="hint">Brokerages, 401k/IRA providers, etc.</p>
+
+  <div id="linked-list"></div>
+
+  <div id="status"></div>
+
+  <script>
+    async function loadLinkedInstitutions() {
+      const container = document.getElementById('linked-list');
+      const res = await fetch('/api/linked_institutions');
+      const items = await res.json();
+      if (!items.length) { container.innerHTML = ''; return; }
+      container.innerHTML = '<h3>Already linked</h3>' + items.map(i => `
+        <div class="linked-row">
+          <span>${i.institution_name || i.item_id}</span>
+          <button data-item-id="${i.item_id}" class="add-accounts-btn">Reconnect / add accounts</button>
+        </div>
+      `).join('');
+      document.querySelectorAll('.add-accounts-btn').forEach(btn => {
+        btn.addEventListener('click', () => start(null, btn.getAttribute('data-item-id')));
+      });
+    }
+
+    async function start(flavor, itemId) {
+      const status = document.getElementById('status');
+      status.textContent = 'Requesting link token...';
+      const payload = itemId ? { item_id: itemId } : { flavor: flavor };
+      const res = await fetch('/api/create_link_token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        status.textContent = 'Error: ' + (data.error || 'failed to create link token');
+        return;
+      }
+
+      const handler = Plaid.create({
+        token: data.link_token,
+        onSuccess: async (public_token, metadata) => {
+          if (itemId) {
+            // Update mode: the item's access_token doesn't change and doesn't
+            // need re-exchanging — the existing item now just covers more accounts.
+            status.textContent = 'Done — connection updated. Run a sync to pull in the latest.';
+            loadLinkedInstitutions();
+            return;
+          }
+          status.textContent = 'Linked. Exchanging token...';
+          const exch = await fetch('/api/exchange_public_token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              public_token: public_token,
+              institution_name: metadata.institution ? metadata.institution.name : null,
+            }),
+          });
+          const exchData = await exch.json();
+          if (exch.ok) {
+            status.textContent = 'Account linked! You can close this tab and run a sync.';
+            loadLinkedInstitutions();
+          } else {
+            status.textContent = 'Error saving item: ' + (exchData.error || 'unknown error');
+          }
+        },
+        onExit: (err, metadata) => {
+          if (err) {
+            status.textContent = 'Exited with error: ' + err.error_message;
+          }
+        },
+      });
+      handler.open();
+    }
+
+    document.getElementById('link-bank-btn').addEventListener('click', () => start('bank', null));
+
+    // The dashboard's "Reconnect" link lands here with ?item_id=..., which
+    // goes straight into update mode for that item.
+    const reconnectItemId = new URLSearchParams(window.location.search).get('item_id');
+    if (reconnectItemId) start(null, reconnectItemId);
+    document.getElementById('link-investment-btn').addEventListener('click', () => start('investment', null));
+
+    loadLinkedInstitutions();
+  </script>
+</body>
+</html>

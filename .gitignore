@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+.DS_Store
+.claude/
+
+# Personal data: the database holds Plaid access tokens and every transaction,
+# and local_rules.py holds personal tuning (see local_rules.py.example).
+tracker.db
+*.db
+local_rules.py
